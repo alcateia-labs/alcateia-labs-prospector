@@ -18,6 +18,15 @@ export function createDiscoverHandler(
         return;
       }
 
+      if (!container.discoverLeadsUseCase) {
+        res.status(200).json({
+          ok: true,
+          skipped: true,
+          reason: 'GOOGLE_PLACES_API_KEY não configurada: modo lista manual (cadastre leads em public.leads).',
+        });
+        return;
+      }
+
       const result = await container.discoverLeadsUseCase.execute();
       res.status(200).json({ ok: true, result });
     } catch (error) {

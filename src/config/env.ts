@@ -5,7 +5,9 @@ const envSchema = z.object({
   WEBHOOK_SECRET: z.string().min(16, 'WEBHOOK_SECRET must have at least 16 characters'),
   SUPABASE_URL: z.string().url('SUPABASE_URL must be a valid URL'),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20, 'SUPABASE_SERVICE_ROLE_KEY is required'),
-  GOOGLE_PLACES_API_KEY: z.string().min(10, 'GOOGLE_PLACES_API_KEY is required'),
+  // Opcional: sem a chave, a busca automática no Google fica desligada e os leads
+  // entram manualmente na tabela public.leads.
+  GOOGLE_PLACES_API_KEY: z.string().min(10).optional(),
   GEMINI_API_KEY: z.string().min(10).optional(),
   GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash'),
   WHATSAPP_SENDER_PHONE: z
