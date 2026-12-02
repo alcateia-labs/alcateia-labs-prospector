@@ -1,0 +1,31 @@
+{
+  "name": "@alcateia-labs/prospector",
+  "version": "1.0.0",
+  "description": "Motor automatizado de prospecção B2B da Alcateia Labs (Google Places + Supabase + Gemini Flash + WAHA + Telegram Handoff)",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "dry-run": "tsx src/cli/dryRun.ts",
+    "discover": "tsx src/cli/runDiscover.ts",
+    "dispatch": "tsx src/cli/runDispatchTick.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.19",
+    "@vercel/node": "^5.0.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
+  }
+}
+

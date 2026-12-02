@@ -1,0 +1,25 @@
+# ==============================================================================
+# WAHA Core (NOWEB Engine) — Stack leve (~120 MB RAM, sem navegador Chrome)
+# Rodar no servidor gratuito: docker compose -f docker-compose.waha.yml up -d
+# ==============================================================================
+
+services:
+  waha:
+    image: devlikeapro/waha:latest
+    container_name: alcateia-waha
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - WHATSAPP_DEFAULT_ENGINE=NOWEB
+      - WHATSAPP_API_KEY=${WAHA_API_KEY:?Defina WAHA_API_KEY no .env}
+      - WHATSAPP_START_SESSION=default
+      - WHATSAPP_HOOK_URL=${VERCEL_PROSPECTOR_URL:?Ex https://alcateia-prospector.vercel.app}/api/webhooks/whatsapp?secret=${WEBHOOK_SECRET:?Defina WEBHOOK_SECRET}
+      - WHATSAPP_HOOK_EVENTS=message
+      - TZ=America/Sao_Paulo
+    volumes:
+      - waha_sessions:/app/.sessions
+
+volumes:
+  waha_sessions:
+
