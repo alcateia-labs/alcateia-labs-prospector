@@ -7,7 +7,7 @@ import { SupabaseLeadRepository } from './infrastructure/database/supabaseLeadRe
 import { GooglePlacesProvider } from './infrastructure/google/googlePlacesProvider.js';
 import { GeminiMessageComposer } from './infrastructure/ai/geminiMessageComposer.js';
 import { WahaWhatsAppGateway } from './infrastructure/whatsapp/wahaGateway.js';
-import { TelegramNotifier } from './infrastructure/notification/telegramNotifier.js';
+import { DiscordNotifier } from './infrastructure/notification/discordNotifier.js';
 
 export interface ProspectorContainer {
   env: AppEnv;
@@ -47,7 +47,7 @@ export function buildContainer(
     apiKey: env.GEMINI_API_KEY,
     model: env.GEMINI_MODEL,
   });
-  const humanNotifier = new TelegramNotifier(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID);
+  const humanNotifier = new DiscordNotifier(env.DISCORD_WEBHOOK_URL);
 
   return {
     env,

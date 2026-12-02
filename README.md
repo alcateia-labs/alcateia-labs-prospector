@@ -1,6 +1,6 @@
 # Alcateia Prospector — Motor Automatizado de Prospecção B2B
 
-Motor backend da **Alcateia Labs** para descoberta parametrizada de empresas em todo o Brasil no Google Maps, qualificação automática de presença digital (`NO_WEBSITE`, `SOCIAL_LINK_ONLY`, `INSECURE_HTTP`), disparo humanizado no WhatsApp com rampa anti-banimento e *handoff* imediato no Telegram para atendimento manual.
+Motor backend da **Alcateia Labs** para descoberta parametrizada de empresas em todo o Brasil no Google Maps, qualificação automática de presença digital (`NO_WEBSITE`, `SOCIAL_LINK_ONLY`, `INSECURE_HTTP`), disparo humanizado no WhatsApp com rampa anti-banimento e *handoff* imediato no Discord para atendimento manual.
 
 ---
 
@@ -12,12 +12,10 @@ Motor backend da **Alcateia Labs** para descoberta parametrizada de empresas em 
 3. Na tabela `search_targets` (pelo próprio Table Editor visual do Supabase), adicione ou edite à vontade os nichos e cidades do Brasil que deseja prospectar.
 4. Copie `Project URL` (`SUPABASE_URL`) e a chave `service_role` (`SUPABASE_SERVICE_ROLE_KEY`).
 
-### Passo 2 — Chaves Gratuitas (Google Places + Gemini + Telegram)
+### Passo 2 — Chaves Gratuitas (Google Places + Gemini + Discord)
 - **Google Places API (New):** No Google Cloud Console, ative a **Places API (New)** e gere uma `GOOGLE_PLACES_API_KEY` (dentro da franquia gratuita mensal).
 - **Gemini 2.5 Flash:** Gere uma chave gratuita no Google AI Studio (`GEMINI_API_KEY`). Caso fique sem chave ou atinja limite, o sistema usa automaticamente templates humanos variados de *fallback*.
-- **Bot do Telegram (Alerta de Resposta):**
-  1. No Telegram, chame o `@BotFather` -> `/newbot` -> copie o `TELEGRAM_BOT_TOKEN`.
-  2. Mande um "Oi" para o seu novo bot e descubra seu `TELEGRAM_CHAT_ID` (via `@userinfobot` ou `https://api.telegram.org/bot<TOKEN>/getUpdates`).
+- **Webhook do Discord (Alerta de Resposta):** No canal do Discord que vai receber os alertas, abra **Editar canal → Integrações → Webhooks → Novo webhook**, copie a URL e use como `DISCORD_WEBHOOK_URL`.
 
 ### Passo 3 — Subir o WAHA no Servidor Gratuito (QR Code do WhatsApp)
 1. No seu servidor gratuito com Docker, copie [`docker/docker-compose.waha.yml`](./docker/docker-compose.waha.yml).

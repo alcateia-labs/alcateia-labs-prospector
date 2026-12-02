@@ -1,7 +1,7 @@
 {
   "name": "@alcateia-labs/prospector",
   "version": "1.0.0",
-  "description": "Motor automatizado de prospecção B2B da Alcateia Labs (Google Places + Supabase + Gemini Flash + WAHA + Telegram Handoff)",
+  "description": "Motor automatizado de prospecção B2B da Alcateia Labs (Google Places + Supabase + Gemini Flash + WAHA + Discord Handoff)",
   "private": true,
   "type": "module",
   "engines": {

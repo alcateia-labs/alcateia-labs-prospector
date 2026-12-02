@@ -18,8 +18,13 @@ const envSchema = z.object({
   WAHA_BASE_URL: z.string().url('WAHA_BASE_URL must be a valid URL'),
   WAHA_API_KEY: z.string().optional(),
   WAHA_SESSION: z.string().min(1).default('default'),
-  TELEGRAM_BOT_TOKEN: z.string().min(10, 'TELEGRAM_BOT_TOKEN is required'),
-  TELEGRAM_CHAT_ID: z.string().min(1, 'TELEGRAM_CHAT_ID is required'),
+  DISCORD_WEBHOOK_URL: z
+    .string()
+    .url('DISCORD_WEBHOOK_URL must be a valid URL')
+    .regex(
+      /^https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\//,
+      'DISCORD_WEBHOOK_URL must be a Discord webhook URL',
+    ),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
