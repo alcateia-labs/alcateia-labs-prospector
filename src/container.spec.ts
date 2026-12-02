@@ -18,5 +18,19 @@ describe('buildContainer', () => {
     expect(container.dispatchNextLeadUseCase).toBeDefined();
     expect(container.handleIncomingReplyUseCase).toBeDefined();
   });
+
+  it('runs in manual list mode without GOOGLE_PLACES_API_KEY', () => {
+    const container = buildContainer({
+      CRON_SECRET: 'cron-secret-token-valid-123',
+      WEBHOOK_SECRET: 'webhook-secret-token-valid-123',
+      SUPABASE_URL: 'https://test-project.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_valid-service-role-key',
+      WAHA_BASE_URL: 'https://waha.alcateialabs.com.br',
+      DISCORD_WEBHOOK_URL: 'https://discord.com/api/webhooks/123/token-abc',
+    });
+
+    expect(container.discoverLeadsUseCase).toBeNull();
+    expect(container.dispatchNextLeadUseCase).toBeDefined();
+  });
 });
 

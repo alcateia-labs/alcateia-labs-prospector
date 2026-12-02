@@ -70,6 +70,22 @@ describe('Vercel Serverless API Handlers', () => {
     });
   });
 
+  it('skips discover with 200 when Google Places is not configured (manual list mode)', async () => {
+    const container = { ...createFakeContainer(), discoverLeadsUseCase: null };
+    const handler = createDiscoverHandler(() => container);
+
+    const res = createMockRes();
+    await handler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer cron-secret-token-12345' },
+      } as unknown as VercelRequest,
+      res as unknown as VercelResponse,
+    );
+    expect(res.statusCode).toBe(200);
+    expect(res.payload).toMatchObject({ ok: true, skipped: true });
+  });
+
   it('executes dispatch-tick handler when authorized via query secret', async () => {
     const container = createFakeContainer();
     const handler = createDispatchTickHandler(() => container);

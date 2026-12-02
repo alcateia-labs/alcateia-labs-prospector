@@ -11,7 +11,8 @@ import { DiscordNotifier } from './infrastructure/notification/discordNotifier.j
 
 export interface ProspectorContainer {
   env: AppEnv;
-  discoverLeadsUseCase: DiscoverLeadsUseCase;
+  /** null quando GOOGLE_PLACES_API_KEY não está configurada (modo lista manual). */
+  discoverLeadsUseCase: DiscoverLeadsUseCase | null;
   dispatchNextLeadUseCase: DispatchNextLeadUseCase;
   handleIncomingReplyUseCase: HandleIncomingReplyUseCase;
 }
@@ -38,7 +39,6 @@ export function buildContainer(
   });
 
   const repository = new SupabaseLeadRepository(supabase, env.WAHA_SESSION);
-  const discoveryProvider = new GooglePlacesProvider(env.GOOGLE_PLACES_API_KEY);
   const whatsappGateway = new WahaWhatsAppGateway({
     baseUrl: env.WAHA_BASE_URL,
     apiKey: env.WAHA_API_KEY,
@@ -51,7 +51,9 @@ export function buildContainer(
 
   return {
     env,
-    discoverLeadsUseCase: new DiscoverLeadsUseCase(discoveryProvider, repository),
+    discoverLeadsUseCase: env.GOOGLE_PLACES_API_KEY
+      ? new DiscoverLeadsUseCase(new GooglePlacesProvider(env.GOOGLE_PLACES_API_KEY), repository)
+      : null,
     dispatchNextLeadUseCase: new DispatchNextLeadUseCase(
       repository,
       whatsappGateway,

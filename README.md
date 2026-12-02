@@ -13,7 +13,7 @@ Motor backend da **Alcateia Labs** para descoberta parametrizada de empresas em 
 4. Copie `Project URL` (`SUPABASE_URL`) e a chave `service_role` (`SUPABASE_SERVICE_ROLE_KEY`).
 
 ### Passo 2 — Chaves Gratuitas (Google Places + Gemini + Discord)
-- **Google Places API (New):** No Google Cloud Console, ative a **Places API (New)** e gere uma `GOOGLE_PLACES_API_KEY` (dentro da franquia gratuita mensal).
+- **Google Places API (New) — opcional:** sem `GOOGLE_PLACES_API_KEY` a busca automática fica desligada (`/api/cron/discover` responde `skipped`) e os leads entram à mão: rode `supabase/migrations/002_manual_leads.sql` e cadastre em **Table Editor → leads** só `business_name`, `niche`, `city`, `state` e `phone_e164` (`+55DDDNUMERO`). Com a chave, ative a **Places API (New)** no Google Cloud (exige conta de faturamento).
 - **Gemini 2.5 Flash:** Gere uma chave gratuita no Google AI Studio (`GEMINI_API_KEY`). Caso fique sem chave ou atinja limite, o sistema usa automaticamente templates humanos variados de *fallback*.
 - **Webhook do Discord (Alerta de Resposta):** No canal do Discord que vai receber os alertas, abra **Editar canal → Integrações → Webhooks → Novo webhook**, copie a URL e use como `DISCORD_WEBHOOK_URL`.
 
