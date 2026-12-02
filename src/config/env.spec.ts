@@ -8,8 +8,7 @@ const validBaseEnv: Record<string, string> = {
   SUPABASE_SERVICE_ROLE_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.valid-key',
   GOOGLE_PLACES_API_KEY: 'AIzaSyValidGoogleKey123',
   WAHA_BASE_URL: 'https://waha.example.com',
-  TELEGRAM_BOT_TOKEN: '123456789:ABCDEFG_valid_token',
-  TELEGRAM_CHAT_ID: '-100987654321',
+  DISCORD_WEBHOOK_URL: 'https://discord.com/api/webhooks/123/token-abc',
 };
 
 describe('parseEnv', () => {

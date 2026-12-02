@@ -10,8 +10,7 @@ describe('buildContainer', () => {
       SUPABASE_SERVICE_ROLE_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.valid-service-role',
       GOOGLE_PLACES_API_KEY: 'AIzaSyGooglePlacesKey123',
       WAHA_BASE_URL: 'https://waha.alcateialabs.com.br',
-      TELEGRAM_BOT_TOKEN: '123456789:TelegramBotToken',
-      TELEGRAM_CHAT_ID: '987654321',
+      DISCORD_WEBHOOK_URL: 'https://discord.com/api/webhooks/123/token-abc',
     });
 
     expect(container.env.WHATSAPP_SENDER_PHONE).toBe('+554195235132');

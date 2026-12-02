@@ -1,7 +1,7 @@
 # Alcateia Labs — Prospector (Motor Automatizado B2B)
 
 ## Visão Geral
-Repositório dedicado ao motor backend de prospecção ativa da **Alcateia Labs** (`alcateialabs.com.br`), responsável por mapear empresas em todo o Brasil via Google Maps que ainda não possuem site próprio (ou utilizam apenas Instagram/Linktree), realizar o primeiro contato consultivo e humanizado no WhatsApp e notificar imediatamente a equipe humana no Telegram quando o lead responde.
+Repositório dedicado ao motor backend de prospecção ativa da **Alcateia Labs** (`alcateialabs.com.br`), responsável por mapear empresas em todo o Brasil via Google Maps que ainda não possuem site próprio (ou utilizam apenas Instagram/Linktree), realizar o primeiro contato consultivo e humanizado no WhatsApp e notificar imediatamente a equipe humana no Discord quando o lead responde.
 
 ---
 
@@ -10,7 +10,7 @@ Repositório dedicado ao motor backend de prospecção ativa da **Alcateia Labs*
 2. **Qualificação e Lead Scoring (`src/domain/services/websiteClassifier.ts`, `src/domain/services/leadScorer.ts`, `src/domain/services/phoneNormalizer.ts`):** Normalização de telefones brasileiros E.164 (incluindo compatibilidade com variações de 8 e 9 dígitos em JIDs do WhatsApp), descarte de 0800/empresas fechadas/sites HTTPS prontos e priorização automática (`0..100`) de negócios ativos sem site (`NO_WEBSITE`), com link apenas para redes sociais/agregadores (`SOCIAL_LINK_ONLY`) ou HTTP inseguro (`INSECURE_HTTP`).
 3. **Blindagem Anti-Banimento e Rampa de Aquecimento (`src/domain/services/warmupPolicy.ts`, `src/application/use-cases/dispatchNextLeadUseCase.ts`):** Remetente parametrizável (`WHATSAPP_SENDER_PHONE`, padrão inicial `+554195235132`) com auto-provisionamento em `sender_profiles`, teto diário progressivo para chips recém-abertos (`4` -> `8` -> `12` -> `18` envios/dia), trava estrita de horário comercial (`America/Sao_Paulo`), *cooldown* randômico de `8 a 18 minutos`, verificação prévia de conta WhatsApp (`check-exists`), simulação de digitação humana e sanitização que proíbe URLs na 1ª mensagem fria.
 4. **Abertura Consultiva com IA + Fallback Determinístico (`src/infrastructure/ai/geminiMessageComposer.ts`):** Geração da 1ª mensagem personalizada via **Gemini 2.5 Flash** citando dados reais da empresa no Google Maps, com *fallback* automático para variações humanas caso a cota gratuita oscile.
-5. **Webhook de Resposta, Detecção de Opt-Out e Handoff Humano (`src/application/use-cases/handleIncomingReplyUseCase.ts`, `src/infrastructure/notification/telegramNotifier.ts`):** Ao receber resposta no WAHA (`/api/webhooks/whatsapp`), diferencia pedidos de descadastro (`OPTED_OUT`) de respostas comerciais (`REPLIED`), trava qualquer novo envio automático para aquele lead e dispara notificação rica no **Telegram Bot** com ficha completa e link direto `wa.me` para continuidade manual.
+5. **Webhook de Resposta, Detecção de Opt-Out e Handoff Humano (`src/application/use-cases/handleIncomingReplyUseCase.ts`, `src/infrastructure/notification/discordNotifier.ts`):** Ao receber resposta no WAHA (`/api/webhooks/whatsapp`), diferencia pedidos de descadastro (`OPTED_OUT`) de respostas comerciais (`REPLIED`), trava qualquer novo envio automático para aquele lead e dispara notificação rica num **webhook do Discord** com ficha completa e link direto `wa.me` para continuidade manual.
 
 ---
 

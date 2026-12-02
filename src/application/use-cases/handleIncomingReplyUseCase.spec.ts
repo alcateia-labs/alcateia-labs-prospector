@@ -30,7 +30,7 @@ const contactedLead: Lead = {
 };
 
 describe('HandleIncomingReplyUseCase', () => {
-  it('marks lead as REPLIED and triggers Telegram/human notification on positive or neutral reply', async () => {
+  it('marks lead as REPLIED and triggers Discord/human notification on positive or neutral reply', async () => {
     const repo = {
       findContactedLeadByPhoneVariants: vi.fn().mockResolvedValue(contactedLead),
       markLeadReplied: vi.fn().mockResolvedValue(undefined),
