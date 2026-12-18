@@ -68,7 +68,11 @@ describe('DispatchNextLeadUseCase', () => {
       updateSearchTargetCursor: vi.fn(),
       upsertDiscoveredLeads: vi.fn(),
       getActiveSenderProfile: vi.fn().mockResolvedValue(activeSender),
-      updateSenderAfterDispatch: vi.fn().mockResolvedValue(undefined),
+      tryLockDispatchSlot: vi.fn().mockResolvedValue(true),
+      releaseDispatchSlot: vi.fn().mockResolvedValue(undefined),
+      registerDispatch: vi.fn().mockResolvedValue(2),
+      claimDailyGoalAlert: vi.fn().mockResolvedValue(true),
+      releaseDailyGoalAlert: vi.fn().mockResolvedValue(undefined),
       getTopQualifiedLead: vi
         .fn()
         .mockResolvedValueOnce(landlineLead)
@@ -114,6 +118,13 @@ describe('DispatchNextLeadUseCase', () => {
     const outcome = await useCase.execute();
 
     expect(repo.markLeadInvalidNumber).toHaveBeenCalledWith('lead-landline');
+    expect(repo.registerDispatch).toHaveBeenCalledWith({
+      senderId: 'sender-1',
+      localDate: '2026-12-02',
+      nextAllowedSendAt: new Date('2026-12-02T17:13:00.000Z'),
+    });
+    expect(repo.releaseDispatchSlot).not.toHaveBeenCalled();
+    expect(repo.claimDailyGoalAlert).not.toHaveBeenCalled();
     expect(whatsapp.sendHumanizedText).toHaveBeenCalledWith({
       session: 'default',
       chatId: '5541998887766@c.us',
@@ -164,5 +175,149 @@ describe('DispatchNextLeadUseCase', () => {
     });
     expect(whatsapp.checkNumberStatus).not.toHaveBeenCalled();
   });
-});
 
+  const config = {
+    preferredSenderPhoneE164: '+554195235132',
+    senderPersonName: 'Rafael',
+    studioName: 'Alcateia Labs',
+    timeZone: 'America/Sao_Paulo',
+  };
+  // 14:00 BRT
+  const businessHoursNow = new Date('2026-12-02T17:00:00.000Z');
+
+  function buildRepo(overrides: Partial<LeadRepositoryPort> = {}): LeadRepositoryPort {
+    return {
+      getNextActiveSearchTarget: vi.fn(),
+      updateSearchTargetCursor: vi.fn(),
+      upsertDiscoveredLeads: vi.fn(),
+      getActiveSenderProfile: vi.fn().mockResolvedValue(activeSender),
+      tryLockDispatchSlot: vi.fn().mockResolvedValue(true),
+      releaseDispatchSlot: vi.fn().mockResolvedValue(undefined),
+      registerDispatch: vi.fn().mockResolvedValue(2),
+      claimDailyGoalAlert: vi.fn().mockResolvedValue(true),
+      releaseDailyGoalAlert: vi.fn().mockResolvedValue(undefined),
+      getTopQualifiedLead: vi.fn().mockResolvedValue(sampleLead),
+      markLeadInvalidNumber: vi.fn().mockResolvedValue(undefined),
+      markLeadContacted: vi.fn().mockResolvedValue(undefined),
+      findContactedLeadByPhoneVariants: vi.fn(),
+      markLeadReplied: vi.fn(),
+      markLeadOptedOut: vi.fn(),
+      appendDispatchLog: vi.fn().mockResolvedValue(undefined),
+      ...overrides,
+    };
+  }
+
+  function buildWhatsapp(): WhatsAppGatewayPort {
+    return {
+      checkNumberStatus: vi.fn().mockResolvedValue({ exists: true, chatId: '5541998887766@c.us' }),
+      sendHumanizedText: vi.fn().mockResolvedValue({ messageId: 'waha-msg-1' }),
+    };
+  }
+
+  const composer: MessageComposerPort = {
+    composeFirstOutreach: async () => 'Oi pessoal da Odonto Max!',
+  };
+
+  it('does not send when another machine holds the shared sender lock', async () => {
+    const repo = buildRepo({ tryLockDispatchSlot: vi.fn().mockResolvedValue(false) });
+    const whatsapp = buildWhatsapp();
+    const useCase = new DispatchNextLeadUseCase(repo, whatsapp, composer, config, () => businessHoursNow);
+
+    const outcome = await useCase.execute();
+
+    expect(outcome).toEqual({ status: 'BLOCKED_BY_POLICY', reason: 'COOLDOWN_ACTIVE', dailyLimit: 4 });
+    expect(repo.getTopQualifiedLead).not.toHaveBeenCalled();
+    expect(whatsapp.sendHumanizedText).not.toHaveBeenCalled();
+  });
+
+  it('releases the lock when the queue is empty', async () => {
+    const repo = buildRepo({ getTopQualifiedLead: vi.fn().mockResolvedValue(null) });
+    const useCase = new DispatchNextLeadUseCase(repo, buildWhatsapp(), composer, config, () => businessHoursNow);
+
+    const outcome = await useCase.execute();
+
+    expect(outcome).toEqual({ status: 'QUEUE_EMPTY', skippedInvalidNumbers: 0 });
+    expect(repo.releaseDispatchSlot).toHaveBeenCalledWith({
+      senderId: 'sender-1',
+      lockUntil: new Date('2026-12-02T17:03:00.000Z'),
+    });
+  });
+
+  it('releases the lock and rethrows when sending fails', async () => {
+    const repo = buildRepo();
+    const whatsapp = buildWhatsapp();
+    whatsapp.sendHumanizedText = vi.fn().mockRejectedValue(new Error('WAHA offline'));
+    const useCase = new DispatchNextLeadUseCase(repo, whatsapp, composer, config, () => businessHoursNow);
+
+    await expect(useCase.execute()).rejects.toThrow('WAHA offline');
+    expect(repo.releaseDispatchSlot).toHaveBeenCalledTimes(1);
+    expect(repo.registerDispatch).not.toHaveBeenCalled();
+  });
+
+  it('alerts Discord once when the send reaches the daily goal', async () => {
+    const repo = buildRepo({ registerDispatch: vi.fn().mockResolvedValue(4) });
+    const notifier = { notifyDailyGoalReached: vi.fn().mockResolvedValue(undefined) };
+    const useCase = new DispatchNextLeadUseCase(
+      repo, buildWhatsapp(), composer, config, () => businessHoursNow, () => 0.5, notifier,
+    );
+
+    const outcome = await useCase.execute();
+
+    expect(outcome).toMatchObject({ status: 'SENT', sentTodayCount: 4, dailyLimit: 4 });
+    expect(repo.claimDailyGoalAlert).toHaveBeenCalledWith({ senderId: 'sender-1', localDate: '2026-12-02' });
+    expect(notifier.notifyDailyGoalReached).toHaveBeenCalledWith({
+      senderPhoneE164: '+554195235132',
+      localDate: '2026-12-02',
+      sentTodayCount: 4,
+      dailyLimit: 4,
+    });
+  });
+
+  it('skips the alert when another machine already sent it today', async () => {
+    const repo = buildRepo({
+      registerDispatch: vi.fn().mockResolvedValue(4),
+      claimDailyGoalAlert: vi.fn().mockResolvedValue(false),
+    });
+    const notifier = { notifyDailyGoalReached: vi.fn() };
+    const useCase = new DispatchNextLeadUseCase(
+      repo, buildWhatsapp(), composer, config, () => businessHoursNow, () => 0.5, notifier,
+    );
+
+    await useCase.execute();
+
+    expect(notifier.notifyDailyGoalReached).not.toHaveBeenCalled();
+  });
+
+  it('gives the alert back when Discord fails, without failing the dispatch', async () => {
+    const repo = buildRepo({ registerDispatch: vi.fn().mockResolvedValue(4) });
+    const notifier = { notifyDailyGoalReached: vi.fn().mockRejectedValue(new Error('discord down')) };
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const useCase = new DispatchNextLeadUseCase(
+      repo, buildWhatsapp(), composer, config, () => businessHoursNow, () => 0.5, notifier,
+    );
+
+    const outcome = await useCase.execute();
+
+    expect(outcome.status).toBe('SENT');
+    expect(repo.releaseDailyGoalAlert).toHaveBeenCalledWith({ senderId: 'sender-1', localDate: '2026-12-02' });
+    errorSpy.mockRestore();
+  });
+
+  it('retries the alert on a later tick when the daily cap is already reached', async () => {
+    const repo = buildRepo({
+      getActiveSenderProfile: vi
+        .fn()
+        .mockResolvedValue({ ...activeSender, sentTodayCount: 4, sentTodayDate: '2026-12-02' }),
+    });
+    const notifier = { notifyDailyGoalReached: vi.fn().mockResolvedValue(undefined) };
+    const useCase = new DispatchNextLeadUseCase(
+      repo, buildWhatsapp(), composer, config, () => businessHoursNow, () => 0.5, notifier,
+    );
+
+    const outcome = await useCase.execute();
+
+    expect(outcome).toEqual({ status: 'BLOCKED_BY_POLICY', reason: 'DAILY_CAP_REACHED', dailyLimit: 4 });
+    expect(repo.tryLockDispatchSlot).not.toHaveBeenCalled();
+    expect(notifier.notifyDailyGoalReached).toHaveBeenCalledTimes(1);
+  });
+});

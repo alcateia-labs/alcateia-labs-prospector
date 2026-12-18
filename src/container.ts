@@ -64,6 +64,9 @@ export function buildContainer(
         studioName: env.STUDIO_NAME,
         timeZone: env.TIMEZONE,
       },
+      undefined,
+      undefined,
+      humanNotifier,
     ),
     handleIncomingReplyUseCase: new HandleIncomingReplyUseCase(repository, humanNotifier),
   };

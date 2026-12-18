@@ -1,11 +1,14 @@
 import type {
+  DailyGoalNotifierPort,
   LeadRepositoryPort,
   MessageComposerPort,
   WhatsAppGatewayPort,
 } from '../../domain/ports/ports.js';
+import type { SenderProfile } from '../../domain/entities/types.js';
 import {
   computeNextCooldownTimestamp,
   evaluateDispatchGate,
+  getZonedParts,
 } from '../../domain/services/warmupPolicy.js';
 
 export interface DispatchConfig {
@@ -14,7 +17,11 @@ export interface DispatchConfig {
   studioName: string;
   timeZone: string;
   maxInvalidNumberSkips?: number;
+  /** Quanto tempo uma máquina segura o número enquanto envia (padrão 3 min). */
+  dispatchLockMs?: number;
 }
+
+const DEFAULT_DISPATCH_LOCK_MS = 3 * 60 * 1000;
 
 export type DispatchLeadOutcome =
   | { status: 'NO_SENDER_PROFILE' }
@@ -60,6 +67,7 @@ export class DispatchNextLeadUseCase {
     private readonly config: DispatchConfig,
     private readonly nowProvider: () => Date = () => new Date(),
     private readonly randomFn: () => number = Math.random,
+    private readonly dailyGoalNotifier: DailyGoalNotifierPort | null = null,
   ) {}
 
   async execute(): Promise<DispatchLeadOutcome> {
@@ -78,6 +86,15 @@ export class DispatchNextLeadUseCase {
     });
 
     if (!gate.allowed) {
+      if (gate.reason === 'DAILY_CAP_REACHED') {
+        // Cobre o caso de o alerta ter falhado no envio que bateu a meta.
+        await this.alertDailyGoalOnce({
+          sender,
+          localDate: getZonedParts(now, this.config.timeZone).localDate,
+          sentTodayCount: sender.sentTodayCount,
+          dailyLimit: gate.dailyLimit,
+        });
+      }
       return {
         status: 'BLOCKED_BY_POLICY',
         reason: gate.reason,
@@ -85,6 +102,47 @@ export class DispatchNextLeadUseCase {
       };
     }
 
+    // Várias máquinas usam o mesmo número: o banco decide quem envia agora.
+    const lockUntil = new Date(
+      now.getTime() + (this.config.dispatchLockMs ?? DEFAULT_DISPATCH_LOCK_MS),
+    );
+    const locked = await this.repository.tryLockDispatchSlot({
+      senderId: sender.id,
+      now,
+      lockUntil,
+    });
+    if (!locked) {
+      return {
+        status: 'BLOCKED_BY_POLICY',
+        reason: 'COOLDOWN_ACTIVE',
+        dailyLimit: gate.dailyLimit,
+      };
+    }
+
+    let messageSent = false;
+    try {
+      const outcome = await this.dispatchWithLock(sender, gate, () => {
+        messageSent = true;
+      });
+      if (!messageSent) {
+        await this.repository.releaseDispatchSlot({ senderId: sender.id, lockUntil });
+      }
+      return outcome;
+    } catch (error) {
+      if (!messageSent) {
+        await this.repository
+          .releaseDispatchSlot({ senderId: sender.id, lockUntil })
+          .catch(() => undefined);
+      }
+      throw error;
+    }
+  }
+
+  private async dispatchWithLock(
+    sender: SenderProfile,
+    gate: { localDate: string; dailyLimit: number },
+    onMessageSent: () => void,
+  ): Promise<DispatchLeadOutcome> {
     const maxAttempts = (this.config.maxInvalidNumberSkips ?? 3) + 1;
     let skippedInvalidNumbers = 0;
 
@@ -126,10 +184,10 @@ export class DispatchNextLeadUseCase {
         text: safeMessage,
         typingDurationMs,
       });
+      onMessageSent();
 
       const sentAt = this.nowProvider();
       const nextAllowedSendAt = computeNextCooldownTimestamp(sentAt, this.randomFn);
-      const newSentCount = gate.effectiveSentToday + 1;
 
       await this.repository.markLeadContacted({
         leadId: lead.id,
@@ -138,10 +196,9 @@ export class DispatchNextLeadUseCase {
         contactedAt: sentAt,
       });
 
-      await this.repository.updateSenderAfterDispatch({
+      const newSentCount = await this.repository.registerDispatch({
         senderId: sender.id,
-        sentTodayDate: gate.localDate,
-        sentTodayCount: newSentCount,
+        localDate: gate.localDate,
         nextAllowedSendAt,
       });
 
@@ -158,6 +215,15 @@ export class DispatchNextLeadUseCase {
         },
       });
 
+      if (newSentCount >= gate.dailyLimit) {
+        await this.alertDailyGoalOnce({
+          sender,
+          localDate: gate.localDate,
+          sentTodayCount: newSentCount,
+          dailyLimit: gate.dailyLimit,
+        });
+      }
+
       return {
         status: 'SENT',
         leadId: lead.id,
@@ -173,5 +239,44 @@ export class DispatchNextLeadUseCase {
 
     return { status: 'QUEUE_EMPTY', skippedInvalidNumbers };
   }
-}
 
+  /**
+   * Avisa no Discord uma única vez por dia que a meta do número foi atingida.
+   * Falha no aviso nunca derruba o disparo: o claim é devolvido e a próxima
+   * rodada tenta de novo.
+   */
+  private async alertDailyGoalOnce(params: {
+    sender: SenderProfile;
+    localDate: string;
+    sentTodayCount: number;
+    dailyLimit: number;
+  }): Promise<void> {
+    if (!this.dailyGoalNotifier) return;
+    const { sender, localDate } = params;
+
+    try {
+      const claimed = await this.repository.claimDailyGoalAlert({
+        senderId: sender.id,
+        localDate,
+      });
+      if (!claimed) return;
+    } catch (error) {
+      console.error('[prospector] não foi possível verificar o alerta de meta:', error);
+      return;
+    }
+
+    try {
+      await this.dailyGoalNotifier.notifyDailyGoalReached({
+        senderPhoneE164: sender.phoneE164,
+        localDate,
+        sentTodayCount: params.sentTodayCount,
+        dailyLimit: params.dailyLimit,
+      });
+    } catch (error) {
+      console.error('[prospector] falha ao avisar a meta no Discord:', error);
+      await this.repository
+        .releaseDailyGoalAlert({ senderId: sender.id, localDate })
+        .catch(() => undefined);
+    }
+  }
+}

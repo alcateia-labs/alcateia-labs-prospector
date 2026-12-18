@@ -28,12 +28,27 @@ export interface LeadRepositoryPort {
   upsertDiscoveredLeads(leads: NewLeadRecord[]): Promise<{ insertedOrUpdated: number }>;
 
   getActiveSenderProfile(preferredPhoneE164: string): Promise<SenderProfile | null>;
-  updateSenderAfterDispatch(params: {
+  /**
+   * Tenta ocupar o número para um envio. Atômico no banco: com várias máquinas
+   * usando o mesmo número, só uma recebe true enquanto o cooldown não vencer.
+   */
+  tryLockDispatchSlot(params: {
     senderId: string;
-    sentTodayDate: string;
-    sentTodayCount: number;
+    now: Date;
+    lockUntil: Date;
+  }): Promise<boolean>;
+  /** Libera a trava quando nada foi enviado. */
+  releaseDispatchSlot(params: { senderId: string; lockUntil: Date }): Promise<void>;
+  /** Soma 1 no contador do dia e agenda o próximo envio. Devolve o total enviado hoje. */
+  registerDispatch(params: {
+    senderId: string;
+    localDate: string;
     nextAllowedSendAt: Date;
-  }): Promise<void>;
+  }): Promise<number>;
+  /** true só para a primeira chamada do dia: garante um único alerta de meta por dia. */
+  claimDailyGoalAlert(params: { senderId: string; localDate: string }): Promise<boolean>;
+  /** Desfaz o claim se o alerta não pôde ser entregue. */
+  releaseDailyGoalAlert(params: { senderId: string; localDate: string }): Promise<void>;
 
   getTopQualifiedLead(): Promise<Lead | null>;
   markLeadInvalidNumber(leadId: string): Promise<void>;
@@ -99,3 +114,12 @@ export interface HumanNotifierPort {
   }): Promise<void>;
 }
 
+
+export interface DailyGoalNotifierPort {
+  notifyDailyGoalReached(params: {
+    senderPhoneE164: string;
+    localDate: string;
+    sentTodayCount: number;
+    dailyLimit: number;
+  }): Promise<void>;
+}

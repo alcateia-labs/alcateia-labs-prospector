@@ -60,4 +60,25 @@ describe('DiscordNotifier', () => {
       notifier.notifyLeadReplied({ lead: sampleLead, replyText: 'oi' }),
     ).rejects.toThrow('Discord webhook failed (404)');
   });
+
+  it('posts the daily goal alert without mentions', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, text: async () => '' });
+    const notifier = new DiscordNotifier(
+      'https://discord.com/api/webhooks/1/abc',
+      fetchMock as unknown as typeof fetch,
+    );
+
+    await notifier.notifyDailyGoalReached({
+      senderPhoneE164: '+554195235132',
+      localDate: '2026-12-18',
+      sentTodayCount: 18,
+      dailyLimit: 18,
+    });
+
+    const body = JSON.parse(fetchMock.mock.calls[0]![1].body);
+    expect(body.allowed_mentions).toEqual({ parse: [] });
+    expect(body.embeds[0].title).toContain('Meta diária');
+    expect(body.embeds[0].description).toContain('18 de 18');
+    expect(body.embeds[0].description).toContain('18/12/2026');
+  });
 });

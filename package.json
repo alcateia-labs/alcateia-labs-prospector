@@ -14,7 +14,8 @@
     "test:coverage": "vitest run --coverage",
     "dry-run": "tsx src/cli/dryRun.ts",
     "discover": "tsx src/cli/runDiscover.ts",
-    "dispatch": "tsx src/cli/runDispatchTick.ts"
+    "dispatch": "tsx src/cli/runDispatchTick.ts",
+    "dispatch:loop": "tsx src/cli/runDispatchLoop.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",

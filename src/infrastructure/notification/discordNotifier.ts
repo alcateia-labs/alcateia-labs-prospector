@@ -1,5 +1,5 @@
 import type { Lead } from '../../domain/entities/types.js';
-import type { HumanNotifierPort } from '../../domain/ports/ports.js';
+import type { DailyGoalNotifierPort, HumanNotifierPort } from '../../domain/ports/ports.js';
 
 /** Neutraliza menções (@everyone/@here) e markdown em texto vindo de terceiros. */
 export function sanitizeDiscordText(text: string): string {
@@ -19,11 +19,29 @@ const presenceLabel: Record<Lead['digitalPresence'], string> = {
   HAS_WEBSITE: 'Possui site',
 };
 
-export class DiscordNotifier implements HumanNotifierPort {
+export class DiscordNotifier implements HumanNotifierPort, DailyGoalNotifierPort {
   constructor(
     private readonly webhookUrl: string,
     private readonly fetchFn: typeof fetch = fetch,
   ) {}
+
+  async notifyDailyGoalReached(params: {
+    senderPhoneE164: string;
+    localDate: string;
+    sentTodayCount: number;
+    dailyLimit: number;
+  }): Promise<void> {
+    const [year, month, day] = params.localDate.split('-');
+    await this.postEmbed({
+      title: '🎯 Meta diária de mensagens atingida',
+      color: 0x2e9e5b,
+      description:
+        `O número \`${params.senderPhoneE164.replace(/`/g, '')}\` já enviou ` +
+        `**${params.sentTodayCount} de ${params.dailyLimit}** mensagens hoje (${day}/${month}/${year}). ` +
+        'Os disparos ficam pausados até amanhã em todas as máquinas.',
+      fields: [],
+    });
+  }
 
   async notifyLeadReplied(params: { lead: Lead; replyText: string }): Promise<void> {
     const { lead, replyText } = params;
@@ -66,20 +84,26 @@ export class DiscordNotifier implements HumanNotifierPort {
       fields.push({ name: 'Ações', value: links.join('  |  '), inline: false });
     }
 
+    await this.postEmbed({
+      title: '🐺 Lead Respondeu — Alcateia Prospector',
+      color: 0xf26b1d,
+      fields,
+    });
+  }
+
+  private async postEmbed(embed: {
+    title: string;
+    color: number;
+    description?: string;
+    fields: { name: string; value: string; inline: boolean }[];
+  }): Promise<void> {
     const response = await this.fetchFn(this.webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         username: 'Alcateia Prospector',
         allowed_mentions: { parse: [] },
-        embeds: [
-          {
-            title: '🐺 Lead Respondeu — Alcateia Prospector',
-            color: 0xf26b1d,
-            fields,
-            timestamp: new Date().toISOString(),
-          },
-        ],
+        embeds: [{ ...embed, timestamp: new Date().toISOString() }],
       }),
     });
 

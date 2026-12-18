@@ -274,25 +274,83 @@ export class SupabaseLeadRepository implements LeadRepositoryPort {
     return mapSenderRow(created as SenderProfileRow);
   }
 
-  async updateSenderAfterDispatch(params: {
+  async tryLockDispatchSlot(params: {
     senderId: string;
-    sentTodayDate: string;
-    sentTodayCount: number;
-    nextAllowedSendAt: Date;
-  }): Promise<void> {
-    const { error } = await this.supabase
-      .from("sender_profiles")
-      .update({
-        sent_today_date: params.sentTodayDate,
-        sent_today_count: params.sentTodayCount,
-        next_allowed_send_at: params.nextAllowedSendAt.toISOString(),
-      })
-      .eq("id", params.senderId);
+    now: Date;
+    lockUntil: Date;
+  }): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc("try_lock_dispatch_slot", {
+      p_sender_id: params.senderId,
+      p_now: params.now.toISOString(),
+      p_lock_until: params.lockUntil.toISOString(),
+    });
 
     if (error) {
-      throw new Error(
-        `Failed updating sender profile counters: ${error.message}`,
-      );
+      throw new Error(`Failed locking dispatch slot: ${error.message}`);
+    }
+
+    return data === true;
+  }
+
+  async releaseDispatchSlot(params: {
+    senderId: string;
+    lockUntil: Date;
+  }): Promise<void> {
+    const { error } = await this.supabase.rpc("release_dispatch_slot", {
+      p_sender_id: params.senderId,
+      p_lock_until: params.lockUntil.toISOString(),
+    });
+
+    if (error) {
+      throw new Error(`Failed releasing dispatch slot: ${error.message}`);
+    }
+  }
+
+  async registerDispatch(params: {
+    senderId: string;
+    localDate: string;
+    nextAllowedSendAt: Date;
+  }): Promise<number> {
+    const { data, error } = await this.supabase.rpc("register_dispatch", {
+      p_sender_id: params.senderId,
+      p_local_date: params.localDate,
+      p_next_allowed: params.nextAllowedSendAt.toISOString(),
+    });
+
+    if (error) {
+      throw new Error(`Failed registering dispatch: ${error.message}`);
+    }
+
+    return Number(data);
+  }
+
+  async claimDailyGoalAlert(params: {
+    senderId: string;
+    localDate: string;
+  }): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc("claim_daily_goal_alert", {
+      p_sender_id: params.senderId,
+      p_local_date: params.localDate,
+    });
+
+    if (error) {
+      throw new Error(`Failed claiming daily goal alert: ${error.message}`);
+    }
+
+    return data === true;
+  }
+
+  async releaseDailyGoalAlert(params: {
+    senderId: string;
+    localDate: string;
+  }): Promise<void> {
+    const { error } = await this.supabase.rpc("release_daily_goal_alert", {
+      p_sender_id: params.senderId,
+      p_local_date: params.localDate,
+    });
+
+    if (error) {
+      throw new Error(`Failed releasing daily goal alert: ${error.message}`);
     }
   }
 
