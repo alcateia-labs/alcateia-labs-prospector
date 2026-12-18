@@ -46,7 +46,7 @@ O número remetente **não está fixo no código**:
 Cada dev pode rodar o disparo na própria máquina com o **mesmo número** e o **mesmo Supabase**:
 
 1. Rode uma vez [`supabase/migrations/003_daily_goal_and_shared_dispatch.sql`](./supabase/migrations/003_daily_goal_and_shared_dispatch.sql) no SQL Editor do Supabase.
-2. Em cada máquina, copie o `.env` com as mesmas chaves e rode `npm run dispatch:loop` durante o expediente.
+2. Em cada máquina (Node 20 ou mais), crie o `.env` na raiz a partir do `.env.example`, com as mesmas chaves, e rode `npm run dispatch:loop` durante o expediente. Os scripts locais já leem o `.env` sozinhos.
 
 O Supabase é quem decide: uma trava curta garante que só uma máquina envia por vez, o cooldown de 8 a 18 min vale para o número (não para a máquina) e `sender_profiles.sent_today_count` soma os envios de todas as máquinas. Quando o total do dia chega na meta (rampa de aquecimento, ou `daily_cap_override` se preenchido), o canal do Discord recebe **um único aviso** e todas as máquinas param até o dia seguinte.
 
